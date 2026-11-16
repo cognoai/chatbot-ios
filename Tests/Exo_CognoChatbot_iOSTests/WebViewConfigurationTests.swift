@@ -5,10 +5,12 @@ import WebKit
 final class WebViewConfigurationTests: XCTestCase {
     private var sdk: ChatbotSDK!
 
+    private let savedSession = "5bc35dfc-a830-40f7-8305-e5a797ec49dd"  // session IDs are UUIDs
+
     override func setUp() {
         super.setUp()
         Constants.mobileUserID = ""
-        Constants.mobileChatbotSessionID = "s1"
+        Constants.mobileChatbotSessionID = savedSession
         Constants.persistSession = false
         sdk = ChatbotSDK()
     }
@@ -22,11 +24,18 @@ final class WebViewConfigurationTests: XCTestCase {
         Constants.persistSession = true
         let scripts = sdk.webViewConfiguration().userContentController.userScripts
         XCTAssertEqual(scripts.count, 1)
-        XCTAssertTrue(scripts[0].source.contains("easychat_prev_session_id=s1;"))
+        XCTAssertTrue(scripts[0].source.contains("easychat_prev_session_id=\(savedSession);"))
         XCTAssertEqual(scripts[0].injectionTime, .atDocumentStart)
     }
 
     func testNoCookieWhenPersistOff() {
+        XCTAssertTrue(sdk.webViewConfiguration().userContentController.userScripts.isEmpty)
+    }
+
+    // The session ID is placed inside a JS string; anything that is not a UUID could break out of it.
+    func testNoCookieForNonUUIDSession() {
+        Constants.persistSession = true
+        Constants.mobileChatbotSessionID = "x';alert(1);'"
         XCTAssertTrue(sdk.webViewConfiguration().userContentController.userScripts.isEmpty)
     }
 

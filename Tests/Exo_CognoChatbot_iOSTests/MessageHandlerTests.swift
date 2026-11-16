@@ -31,6 +31,13 @@ final class MessageHandlerTests: XCTestCase {
         XCTAssertEqual(SessionStore.defaults.string(forKey: "easychat_mobile_user_id"), "u9")
     }
 
+    func testMalformedUserIdMessageIsIgnored() {
+        Constants.mobileUserID = "keep"
+        sdk.handleMessage(name: "setChatbotUserId", body: "not a dictionary")
+        sdk.handleMessage(name: "setChatbotUserId", body: ["mobile_user_id": 123])
+        XCTAssertEqual(Constants.mobileUserID, "keep")
+    }
+
     func testSetChatbotSessionIDNotPersistedWhenOff() {
         sdk.handleMessage(name: "setChatbotSessionID", body: ["mobile_session_id": "s1"])
         XCTAssertEqual(Constants.mobileChatbotSessionID, "s1")

@@ -34,6 +34,13 @@ final class ChatbotURLTests: XCTestCase {
                        base + "&mobile_session_id=s1&livechat_session_id=&selected_language=en&customerID=C42&a=1")
     }
 
+    func testCustomerIDAndUserIDAreURLEncoded() {
+        Constants.customerID = "A&B c"
+        Constants.mobileUserID = "u=1#x"
+        XCTAssertEqual(ChatbotSDK.chatbotIndexURL()?.absoluteString,
+                       base + "&mobile_session_id=s1&mobile_user_id=u%3D1%23x&livechat_session_id=&selected_language=en&customerID=A%26B%20c")
+    }
+
     // 7.0.x params; mobile_session_id is also sent but the 7.0.x widget never reads it from the URL.
     func testUserIDAndExpiredForPersistedSessions() {
         Constants.persistSession = true

@@ -75,7 +75,7 @@ Set these on `Constants` before calling `verifyToken`:
 | `customParams` | no | Extra query parameters for the bot, e.g. `"user_id=42&city=Dubai"`; values must already be URL-encoded |
 | `campaignLinkQueryId` | no | Campaign link query ID, when the bot is opened from a campaign link |
 | `hideWelcomeMessageAtStart` | no | `true` hides the welcome message when the bot opens |
-| `customerID` | no | Customer ID added to the bot URL as `customerID=…`; must already be URL-safe |
+| `customerID` | no | Customer ID added to the bot URL as `customerID=…` (the SDK URL-encodes it) |
 | `persistSession` | no | `true` keeps the chat and LiveChat session across app launches (LiveChat for up to 30 minutes); default `false` |
 
 `verifyToken` checks the token with the EasyChat server and, on success, presents the

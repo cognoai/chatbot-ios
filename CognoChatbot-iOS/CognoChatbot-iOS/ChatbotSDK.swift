@@ -111,9 +111,13 @@ public class ChatbotSDK: UIViewController, UIWebViewDelegate, WKUIDelegate, WKNa
                 let json = try JSONSerialization.jsonObject(with: data, options: .allowFragments) as? [String:Any]
 
                 if let jsonData = json, jsonData["status"] as? Int == 440 {
-                    Constants.mobileLiveChatSessionID = ""
-                    Constants.isLiveChatExpiredOnResume = true
-                    SessionStore.clearLiveChat()
+                    // Shared state is changed on the main queue, like every message handler;
+                    // this block runs before the completion queued below.
+                    DispatchQueue.main.async {
+                        Constants.mobileLiveChatSessionID = ""
+                        Constants.isLiveChatExpiredOnResume = true
+                        SessionStore.clearLiveChat()
+                    }
                 }
 
             } catch let error as NSError {
@@ -143,8 +147,9 @@ public class ChatbotSDK: UIViewController, UIWebViewDelegate, WKUIDelegate, WKNa
         config.userContentController.add(self, name: "reloadChatbotForLiveChat")
         config.userContentController.add(self, name: "setSelectedLanguage")
 
-        // 7.0.x: hand the saved session to the widget before its scripts run
-        if Constants.persistSession && !Constants.mobileChatbotSessionID.isEmpty {
+        // 7.0.x: hand the saved session to the widget before its scripts run. The ID goes inside a
+        // JS string, so only a well-formed UUID (what the widget issues) is ever injected.
+        if Constants.persistSession && UUID(uuidString: Constants.mobileChatbotSessionID) != nil {
             let cookieScript = WKUserScript(
                 source: "document.cookie='easychat_prev_session_id=\(Constants.mobileChatbotSessionID);path=/;SameSite=None;Secure';",
                 injectionTime: .atDocumentStart,
@@ -287,17 +292,22 @@ public class ChatbotSDK: UIViewController, UIWebViewDelegate, WKUIDelegate, WKNa
 
     // One URL for first load and every reload. Optional params are added only when set, so servers
     // that store unknown URL params as SDK variables never see unused ones.
+    // Encodes a value for the new optional params, so `&`, `=`, `#` or spaces cannot change the URL.
+    private static func queryValue(_ value: String) -> String {
+        return value.addingPercentEncoding(withAllowedCharacters: .urlQueryValueAllowed) ?? ""
+    }
+
     static func chatbotIndexURL() -> URL? {
         var urlString = Constants.botUrl + "/chat/index/?id=" + Constants.botId
         urlString += "&channel=iOS"
         urlString += "&mobile_session_id=" + Constants.mobileChatbotSessionID
         if !Constants.mobileUserID.isEmpty {
-            urlString += "&mobile_user_id=" + Constants.mobileUserID
+            urlString += "&mobile_user_id=" + queryValue(Constants.mobileUserID)
         }
         urlString += "&livechat_session_id=" + Constants.mobileLiveChatSessionID
         urlString += "&selected_language=" + Constants.chatbotSelectedLanguage
         if !Constants.customerID.isEmpty {
-            urlString += "&customerID=" + Constants.customerID
+            urlString += "&customerID=" + queryValue(Constants.customerID)
         }
         if Constants.persistSession && Constants.isLiveChatExpiredOnResume {
             urlString += "&livechat_expired=true"
@@ -404,7 +414,7 @@ extension ChatbotSDK: WKScriptMessageHandler {
             }
         } else if name == "setChatbotUserId" {
 
-            let sentData = body as! Dictionary<String, String>
+            guard let sentData = body as? [String: String] else { return }
             Constants.mobileUserID = sentData["mobile_user_id"] ?? ""
             SessionStore.saveUser()
         } else if name == "setChatbotSessionID" {

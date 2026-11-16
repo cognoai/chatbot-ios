@@ -47,6 +47,7 @@ if grep -RIniE "$BANNED" "$stage"; then
   echo "BLOCKED: customer name or internal host found (lines above)"; exit 3
 fi
 
+command -v gitleaks >/dev/null || { echo "BLOCKED: gitleaks is not installed (brew install gitleaks)"; exit 4; }
 gitleaks dir "$stage" --no-banner --redact --exit-code 4 || { echo "BLOCKED: gitleaks finding"; exit 4; }
 
 if ! (cd "$stage" && swift build --triple arm64-apple-ios15.0-simulator \
