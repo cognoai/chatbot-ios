@@ -1,4 +1,4 @@
-# CognoChatbot-iOS
+# Exotel Chatbot iOS SDK
 
 iOS SDK that opens an EasyChat chatbot inside a native app. It verifies the bot's
 access token against the EasyChat server, then shows the bot in a `WKWebView` and
@@ -16,7 +16,7 @@ Published as **`Exo-CognoChatbot-iOS`** through **Swift Package Manager** (modul
 In Xcode: **File → Add Package Dependencies…**, enter
 
 ```
-https://github.com/cognoai/chatbot-ios.git
+https://github.com/exotel/chatbot-ios-sdk.git
 ```
 
 choose a version (8.0.2 or later), and add the **Exo-CognoChatbot-iOS** library to your app target.
@@ -25,21 +25,26 @@ Or in a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/cognoai/chatbot-ios.git", from: "8.0.2"),
+    .package(url: "https://github.com/exotel/chatbot-ios-sdk.git", from: "8.0.2"),
 ],
 targets: [
     .target(name: "YourApp", dependencies: [
-        .product(name: "Exo-CognoChatbot-iOS", package: "chatbot-ios"),
+        .product(name: "Exo-CognoChatbot-iOS", package: "chatbot-ios-sdk"),
     ]),
 ]
 ```
 
 ### Moving from CocoaPods to SPM
 
-Apps on the `Exo-CognoChatbot-iOS` pod (8.0.1 or earlier) keep working, but get no new
-versions. To move: remove the `pod 'Exo-CognoChatbot-iOS'` line, run `pod install`, then
-add the package as above. The module name is unchanged, so `import Exo_CognoChatbot_iOS`
-and all calls stay as they are.
+Apps on a chatbot pod keep working, but get no new versions. To move:
+
+1. Remove the chatbot pod line from your `Podfile` (`pod 'Exo-CognoChatbot-iOS'`, or the
+   custom chatbot pod you were given) and run `pod install`.
+2. Add the package as above.
+3. Use `import Exo_CognoChatbot_iOS`. Apps that used `Exo-CognoChatbot-iOS` already have
+   this import; apps on a custom chatbot pod change only their import line.
+
+All calls and `Constants` settings stay as they are.
 
 ## Use
 
@@ -56,9 +61,6 @@ chatbot.verifyToken(viewController: self) { verified in
 }
 ```
 
-The app's `Info.plist` needs `NSMicrophoneUsageDescription` and
-`NSSpeechRecognitionUsageDescription` for voice input.
-
 ### Configuration
 
 Set these on `Constants` before calling `verifyToken`:
@@ -72,11 +74,27 @@ Set these on `Constants` before calling `verifyToken`:
 | `customParams` | no | Extra query parameters for the bot, e.g. `"user_id=42&city=Dubai"`; values must already be URL-encoded |
 | `campaignLinkQueryId` | no | Campaign link query ID, when the bot is opened from a campaign link |
 | `hideWelcomeMessageAtStart` | no | `true` hides the welcome message when the bot opens |
+| `customerID` | no | Customer ID added to the bot URL as `customerID=…`; must already be URL-safe |
+| `persistSession` | no | `true` keeps the chat and LiveChat session across app launches (LiveChat for up to 30 minutes); default `false` |
 
 `verifyToken` checks the token with the EasyChat server and, on success, presents the
 chatbot full screen. After that, `dispWebView(viewController:)` presents it again.
 
 Known limit: the video recorder widget does not work inside the WebView.
+
+### Permissions
+
+Add these to your app's `Info.plist`:
+
+| Key | Needed for |
+|---|---|
+| `NSMicrophoneUsageDescription` | Voice input |
+| `NSSpeechRecognitionUsageDescription` | Voice input |
+| `NSCameraUsageDescription` | Bots that accept photo or file uploads |
+| `NSPhotoLibraryUsageDescription` | Bots that accept photo or file uploads |
+
+iOS stops the app if the chatbot opens the camera, photo library or microphone without the
+matching key.
 
 ## Requirements
 
@@ -86,31 +104,9 @@ Known limit: the video recorder widget does not work inside the WebView.
 
 ## Build and test
 
-There is no test target. To check a change, build the package for iOS:
-
 ```bash
-swift build --triple arm64-apple-ios15.0-simulator \
-  --sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)"
+xcodebuild test -scheme Exo-CognoChatbot-iOS \
+  -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-or open `Package.swift` in Xcode and build for an iOS simulator.
-
-## Release
-
-A release is a git tag; there is nothing to upload.
-
-1. Merge to `v8.0-version-master`.
-2. Tag that commit with the next version and push the tag:
-   `git tag 8.0.3 && git push origin 8.0.3`.
-3. In EasyChat, bump the tag in the iOS "Integration Document" link
-   (`EasyChatApp/templates/EasyChatApp/channels/ios_channel.html`) to the new version.
-4. Never move or delete a pushed tag — apps pin to what it pointed at. Ship a fix as a new tag.
-
-`CognoChatbot-iOS/Exo-CognoChatbot-iOS.podspec` stays only as the record of the last
-CocoaPods release (8.0.1); do not bump or push it.
-
-## Depends on / used by
-
-- Depends on the EasyChat server endpoints `/chat/verify-access-token/` and
-  `/livechat/get-livechat-session-expire/`, and the chatbot web widget.
-- Used by customer iOS apps (e.g. Americana) that embed the EasyChat chatbot.
+or open `Package.swift` in Xcode and run the tests on an iOS simulator.
