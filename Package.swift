@@ -16,5 +16,10 @@ let package = Package(
             path: "CognoChatbot-iOS/CognoChatbot-iOS",
             exclude: ["CognoChatbot_iOS.h"]
         ),
+        .testTarget(
+            name: "Exo_CognoChatbot_iOSTests",
+            dependencies: ["Exo_CognoChatbot_iOS"],
+            path: "Tests/Exo_CognoChatbot_iOSTests"
+        ),
     ]
 )

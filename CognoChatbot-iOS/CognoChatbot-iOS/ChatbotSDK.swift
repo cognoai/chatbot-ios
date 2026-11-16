@@ -163,7 +163,7 @@ public class ChatbotSDK: UIViewController, UIWebViewDelegate, WKUIDelegate, WKNa
             guard let wv = webView else { return }
             webViewController.view.addSubview(wv)
 //  Change string url to with verified url
-            if let _url = chatbotIndexURL() {
+            if let _url = ChatbotSDK.chatbotIndexURL() {
                 let request = URLRequest(url: _url)
                 webView?.load(request)
             }
@@ -254,29 +254,32 @@ public class ChatbotSDK: UIViewController, UIWebViewDelegate, WKUIDelegate, WKNa
         return nil
     }
 
-    private func chatbotIndexURL(includeCustomParams: Bool = true) -> URL? {
+    // One URL for first load and every reload. Optional params are added only when set, so servers
+    // that store unknown URL params as SDK variables never see unused ones.
+    static func chatbotIndexURL() -> URL? {
         var urlString = Constants.botUrl + "/chat/index/?id=" + Constants.botId
         urlString += "&channel=iOS"
         urlString += "&mobile_session_id=" + Constants.mobileChatbotSessionID
+        if !Constants.mobileUserID.isEmpty {
+            urlString += "&mobile_user_id=" + Constants.mobileUserID
+        }
         urlString += "&livechat_session_id=" + Constants.mobileLiveChatSessionID
         urlString += "&selected_language=" + Constants.chatbotSelectedLanguage
-
+        if !Constants.customerID.isEmpty {
+            urlString += "&customerID=" + Constants.customerID
+        }
+        if Constants.persistSession && Constants.isLiveChatExpiredOnResume {
+            urlString += "&livechat_expired=true"
+        }
         if let campaignLinkQueryId = Constants.campaignLinkQueryId {
             urlString += "&campaign_link_query_id=\(campaignLinkQueryId)"
         }
-
         if let hideWelcomeMessageAtStart = Constants.hideWelcomeMessageAtStart {
             urlString += "&hide_welcome_message_at_start=\(hideWelcomeMessageAtStart)"
         }
-
-        if includeCustomParams && !Constants.customParams.isEmpty {
-            if Constants.customParams.hasPrefix("&") {
-                urlString += Constants.customParams
-            } else {
-                urlString += "&" + Constants.customParams
-            }
+        if !Constants.customParams.isEmpty {
+            urlString += Constants.customParams.hasPrefix("&") ? Constants.customParams : "&" + Constants.customParams
         }
-
         return URL(string: urlString)
     }
 
@@ -347,7 +350,7 @@ extension ChatbotSDK: WKScriptMessageHandler {
             // comment this line as user id should not be reset while reloading chatbot
             // Constants.mobileChatbotSessionID  = ""
             Constants.mobileLiveChatSessionID = ""
-            if let _url = chatbotIndexURL() {
+            if let _url = ChatbotSDK.chatbotIndexURL() {
                 let request = URLRequest(url: _url)
                 webViewGlobal.load(request)
             }
@@ -355,7 +358,7 @@ extension ChatbotSDK: WKScriptMessageHandler {
             
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1){
                 
-                if let _url = self.chatbotIndexURL() {
+                if let _url = ChatbotSDK.chatbotIndexURL() {
                     let request = URLRequest(url: _url)
                     self.webViewGlobal.load(request)
                 }
