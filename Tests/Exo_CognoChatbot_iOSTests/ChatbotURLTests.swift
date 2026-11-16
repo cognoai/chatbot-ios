@@ -27,7 +27,7 @@ final class ChatbotURLTests: XCTestCase {
                        base + "&mobile_session_id=s1&livechat_session_id=&selected_language=en")
     }
 
-    func testCustomerIDMatchesZainCashFork() {
+    func testCustomerIDMatchesCustomForkURL() {
         Constants.customerID = "C42"
         Constants.customParams = "a=1"
         XCTAssertEqual(ChatbotSDK.chatbotIndexURL()?.absoluteString,
