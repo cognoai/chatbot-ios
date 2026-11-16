@@ -10,8 +10,8 @@ Source of truth: this repo. Public package: https://github.com/exotel/chatbot-io
    It copies a fixed file list, runs gitleaks, blocks customer names and internal hosts,
    builds, and commits locally. Review the diff, then in the public checkout:
    `git push origin HEAD && git tag <version> && git push origin <version>`.
-4. EasyChat: bump the tag in the iOS "Integration Document" link
-   (`EasyChatApp/templates/EasyChatApp/channels/ios_channel.html`).
+4. EasyChat console: bump the version tag in the iOS channel's "Integration Document" link
+   so it opens the public README at the new tag.
 5. Never move or delete a pushed tag; apps pin to it. Ship a fix as a new version.
 
 `CognoChatbot-iOS/Exo-CognoChatbot-iOS.podspec` stays only as the record of the last
