@@ -6,8 +6,9 @@ bridges native features (speech-to-text, text-to-speech, session IDs, minimize/c
 to the web widget.
 
 Published as **`Exo-CognoChatbot-iOS`** through **Swift Package Manager** (module
-`Exo_CognoChatbot_iOS`). From 8.0.2 on, new versions ship through SPM only;
-**8.0.1 is the last CocoaPods release** (CocoaPods trunk is read-only from December 2026).
+`Exo_CognoChatbot_iOS`). The SPM package starts its own version line at **1.0**
+(then 1.1, 1.2, …); new versions ship through SPM only. **8.0.1 is the last CocoaPods
+release** (CocoaPods trunk is read-only from December 2026).
 
 ## Install
 
@@ -19,13 +20,13 @@ In Xcode: **File → Add Package Dependencies…**, enter
 https://github.com/exotel/chatbot-ios-sdk.git
 ```
 
-choose a version (8.0.2 or later), and add the **Exo-CognoChatbot-iOS** library to your app target.
+choose a version (1.0 or later; the default "Up to Next Major Version" rule picks up 1.1, 1.2, …), and add the **Exo-CognoChatbot-iOS** library to your app target.
 
 Or in a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/exotel/chatbot-ios-sdk.git", from: "8.0.2"),
+    .package(url: "https://github.com/exotel/chatbot-ios-sdk.git", from: "1.0.0"),
 ],
 targets: [
     .target(name: "YourApp", dependencies: [

@@ -1,11 +1,15 @@
 # Releasing (internal)
 
-Source of truth: this repo. Public package: https://github.com/exotel/chatbot-ios-sdk
+Source of truth: this repo, branch `ios-sdk-master`. Public package: https://github.com/exotel/chatbot-ios-sdk
 (SPM only; 8.0.1 was the last CocoaPods release). This file is not copied to the public repo.
 
-1. Merge to `v8.0-version-master` with all tests green:
+Versions: the public package has its own line `1.0`, `1.1`, `1.2`, … (SwiftPM reads `1.1` as 1.1.0).
+This repo marks each published commit `ios-sdk-<version>` (e.g. `ios-sdk-1.0`), so the tags never
+collide with the old pod tags (`1.0.4`–`1.0.29`, `7.0.x`, `8.0.1`).
+
+1. Merge to `ios-sdk-master` with all tests green:
    `xcodebuild test -scheme Exo-CognoChatbot-iOS -destination 'platform=iOS Simulator,name=iPhone 16' -collect-test-diagnostics never`
-2. Tag the merge commit here: `git tag <version> && git push origin <version>`.
+2. Tag the merge commit here: `git tag ios-sdk-<version> && git push origin ios-sdk-<version>`.
 3. Copy to the public repo: `scripts/publish-public.sh <version> <path-to-public-checkout>`.
    It copies a fixed file list, runs gitleaks, blocks customer names and internal hosts,
    builds, and commits locally. Review the diff, then in the public checkout:
