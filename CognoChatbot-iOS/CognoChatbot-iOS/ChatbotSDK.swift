@@ -72,10 +72,16 @@ public class ChatbotSDK: UIViewController, UIWebViewDelegate, WKUIDelegate, WKNa
         task.resume()
     }
 
-// Check and expire livechat session id
+// Check and expire livechat session id (8.0.1 signature, kept for existing apps)
     public func verifyLiveChatSessionID(viewController: UIViewController) {
+        verifyLiveChatSessionID(completion: {})
+    }
+
+// Check and expire livechat session id; completion always runs on the main queue (7.0.x signature)
+    public func verifyLiveChatSessionID(completion: @escaping () -> ()) {
 
         if Constants.mobileLiveChatSessionID == "" {
+            completion()
             return
         }
 
@@ -94,46 +100,69 @@ public class ChatbotSDK: UIViewController, UIWebViewDelegate, WKUIDelegate, WKNa
         let task = URLSession.shared.dataTask(with: request) { data, response, error in
             guard let data = data,
                   let response = response as? HTTPURLResponse,
-                  error == nil
-            else { return }
-
-            guard (200 ... 299) ~= response.statusCode else { return }
+                  error == nil,
+                  (200 ... 299) ~= response.statusCode
+            else {
+                DispatchQueue.main.async { completion() }
+                return
+            }
 
             do {
                 let json = try JSONSerialization.jsonObject(with: data, options: .allowFragments) as? [String:Any]
 
                 if let jsonData = json, jsonData["status"] as? Int == 440 {
                     Constants.mobileLiveChatSessionID = ""
+                    Constants.isLiveChatExpiredOnResume = true
+                    SessionStore.clearLiveChat()
                 }
 
             } catch let error as NSError {
                 print(error)
             }
+
+            DispatchQueue.main.async { completion() }
         }
 
         task.resume()
     }
     
     
+//  Script handlers the chatbot widget posts to, plus the 7.0.x saved-session cookie
+    func webViewConfiguration() -> WKWebViewConfiguration {
+        let config: WKWebViewConfiguration = WKWebViewConfiguration()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        config.userContentController.add(self, name: "close")
+        config.userContentController.add(self, name: "minimize")
+        config.userContentController.add(self, name: "speechToText")
+        config.userContentController.add(self, name: "textToVoice")
+        config.userContentController.add(self, name: "terminateTextToVoice")
+        config.userContentController.add(self, name: "reloadChatbot")
+        config.userContentController.add(self, name: "setChatbotUserId")
+        config.userContentController.add(self, name: "setChatbotSessionID")
+        config.userContentController.add(self, name: "setLiveChatSessionID")
+        config.userContentController.add(self, name: "reloadChatbotForLiveChat")
+        config.userContentController.add(self, name: "setSelectedLanguage")
+
+        // 7.0.x: hand the saved session to the widget before its scripts run
+        if Constants.persistSession && !Constants.mobileChatbotSessionID.isEmpty {
+            let cookieScript = WKUserScript(
+                source: "document.cookie='easychat_prev_session_id=\(Constants.mobileChatbotSessionID);path=/;SameSite=None;Secure';",
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+            config.userContentController.addUserScript(cookieScript)
+        }
+        return config
+    }
+
 //  Display & configure webview while token verification is true
     public func dispWebView(viewController: UIViewController) {
-        
-        verifyLiveChatSessionID(viewController: self)
+
+        SessionStore.restore()
+        verifyLiveChatSessionID { [self] in
         if Constants.isTokenVerify {
-            let config: WKWebViewConfiguration = WKWebViewConfiguration()
-            config.preferences.javaScriptCanOpenWindowsAutomatically = true
-            config.userContentController.add(self, name: "close")
-            config.userContentController.add(self, name: "minimize")
-            config.userContentController.add(self, name: "speechToText")
-            config.userContentController.add(self, name: "textToVoice")
-            config.userContentController.add(self, name: "terminateTextToVoice")
-            config.userContentController.add(self, name: "reloadChatbot")
-            config.userContentController.add(self, name: "setChatbotSessionID")
-            config.userContentController.add(self, name: "setLiveChatSessionID")
-            config.userContentController.add(self, name: "reloadChatbotForLiveChat")
-            config.userContentController.add(self, name: "setSelectedLanguage")
-            
-            
+            let config = webViewConfiguration()
+
             var webView: WKWebView? = nil {
                 didSet {
                     webView?.navigationDelegate = self
@@ -167,11 +196,13 @@ public class ChatbotSDK: UIViewController, UIWebViewDelegate, WKUIDelegate, WKNa
                 let request = URLRequest(url: _url)
                 webView?.load(request)
             }
+            Constants.isLiveChatExpiredOnResume = false
             webViewController.modalPresentationStyle = .fullScreen
             viewController.present(webViewController, animated: true, completion: nil)
             webViewGlobal = wv
 
             webViewController.view.addSubview(wv)
+        }
         }
     }
     
@@ -288,15 +319,19 @@ public class ChatbotSDK: UIViewController, UIWebViewDelegate, WKUIDelegate, WKNa
 //  Handle User response for Webview Interface
 extension ChatbotSDK: WKScriptMessageHandler {
     public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        
-        if message.name == "close" {
+        handleMessage(name: message.name, body: message.body)
+    }
+
+    func handleMessage(name: String, body: Any) {
+
+        if name == "close" {
             webViewController.dismiss(animated: true) {
                 self.webViewGlobal.cleanAllCookies()
                 self.webViewGlobal.refreshCookies()
             }
-        } else if message.name == "minimize" {
+        } else if name == "minimize" {
             webViewController.dismiss(animated: true, completion: nil)
-        } else if message.name == "speechToText" {
+        } else if name == "speechToText" {
 
             startRecording()
             var alertStyle = UIAlertController.Style.actionSheet
@@ -338,42 +373,53 @@ extension ChatbotSDK: WKScriptMessageHandler {
             
             webViewController.present(alertController, animated: true, completion: nil)
             
-        } else if message.name == "textToVoice" {
-            let sentData = message.body as! Dictionary<String, String>
+        } else if name == "textToVoice" {
+            let sentData = body as! Dictionary<String, String>
             if let message: String = sentData["message_to_be_spoken"], let language: String = sentData["selected_language"] {
                 textToVoice(text: message, lang: language)
             }
             
-        } else if message.name == "terminateTextToVoice" {
+        } else if name == "terminateTextToVoice" {
             synth.stopSpeaking(at: .immediate)
-        } else if message.name == "reloadChatbot" {
-            // comment this line as user id should not be reset while reloading chatbot
-            // Constants.mobileChatbotSessionID  = ""
+        } else if name == "reloadChatbot" {
+            // user id is kept on reload; the widget clears the session itself before asking to reload
             Constants.mobileLiveChatSessionID = ""
+            if Constants.persistSession {
+                Constants.mobileChatbotSessionID = ""
+                SessionStore.clearSession()
+                webViewGlobal.configuration.userContentController.removeAllUserScripts()
+            }
             if let _url = ChatbotSDK.chatbotIndexURL() {
                 let request = URLRequest(url: _url)
                 webViewGlobal.load(request)
             }
-        } else if message.name == "reloadChatbotForLiveChat" {
-            
+        } else if name == "reloadChatbotForLiveChat" {
+
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1){
-                
+
                 if let _url = ChatbotSDK.chatbotIndexURL() {
                     let request = URLRequest(url: _url)
                     self.webViewGlobal.load(request)
                 }
             }
-        } else if message.name == "setChatbotSessionID" {
-            
-            let sentData = message.body as! Dictionary<String, String>
+        } else if name == "setChatbotUserId" {
+
+            let sentData = body as! Dictionary<String, String>
+            Constants.mobileUserID = sentData["mobile_user_id"] ?? ""
+            SessionStore.saveUser()
+        } else if name == "setChatbotSessionID" {
+
+            let sentData = body as! Dictionary<String, String>
             Constants.mobileChatbotSessionID = sentData["mobile_session_id"] ?? ""
-        } else if message.name == "setLiveChatSessionID" {
-            
-            let sentData = message.body as! Dictionary<String, String>
+            SessionStore.saveSession()
+        } else if name == "setLiveChatSessionID" {
+
+            let sentData = body as! Dictionary<String, String>
             Constants.mobileLiveChatSessionID = sentData["livechat_session_id"] ?? ""
-        } else if message.name == "setSelectedLanguage" {
+            SessionStore.saveLiveChat()
+        } else if name == "setSelectedLanguage" {
             
-            let sentData = message.body as! Dictionary<String, String>
+            let sentData = body as! Dictionary<String, String>
             Constants.chatbotSelectedLanguage = sentData["selected_language"] ?? ""
         }
     }
