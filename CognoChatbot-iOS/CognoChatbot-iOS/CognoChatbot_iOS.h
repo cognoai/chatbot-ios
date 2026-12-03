@@ -2,8 +2,6 @@
 //  CognoChatbot_iOS.h
 //  CognoChatbot-iOS
 //
-//  Created by Khirish Meshram on 02/05/22.
-//
 
 #import <Foundation/Foundation.h>
 
